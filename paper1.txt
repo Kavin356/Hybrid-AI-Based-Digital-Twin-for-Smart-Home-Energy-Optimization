@@ -1,0 +1,544 @@
+
+\documentclass[conference,a4paper,10pt]{IEEEtran}
+
+% --------------------------------------------------
+% PAGE FORMAT
+% --------------------------------------------------
+% Requested margins:
+% Top = 19 mm, Bottom = 25 mm
+% Left = 17 mm, Right = 17 mm
+\usepackage[
+    a4paper,
+    top=19mm,
+    bottom=25mm,
+    left=17mm,
+    right=17mm
+]{geometry}
+
+% --------------------------------------------------
+% PACKAGES
+% --------------------------------------------------
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{balance}
+\usepackage[section]{placeins}
+\usepackage{newtxtext,newtxmath}
+
+\graphicspath{{journal_figures/}}
+
+% --------------------------------------------------
+% FLOAT PLACEMENT CONTROL
+% --------------------------------------------------
+% Allow figures and tables to appear near their references.
+% \FloatBarrier prevents pending floats from crossing
+% subsection/section boundaries.
+%
+% IEEE two-column layouts generally work better with
+% [!htbp] than forcing every float using [H].
+%
+% Figure 11 uses [!b] to request bottom-of-column placement.
+
+% --------------------------------------------------
+% TITLE
+% --------------------------------------------------
+\title{A Comparative Study of AI-Based Solar and Wind Energy Forecasting Using BiLSTM Variants}
+
+% --------------------------------------------------
+% AUTHORS
+% --------------------------------------------------
+\author{
+\IEEEauthorblockN{Gokulkavin Nehru}
+\IEEEauthorblockA{
+Department of Electronics and Communication Engineering\\
+Amrita School of Engineering\\
+Amrita Vishwa Vidyapeetham, Chennai, India\\
+ch.en.u4ece24016@ch.students.amrita.edu
+}
+\and
+\IEEEauthorblockN{Devanathan B}
+\IEEEauthorblockA{
+Department of Electronics and Communication Engineering\\
+Amrita School of Engineering\\
+Amrita Vishwa Vidyapeetham, Chennai, India\\
+b\_devanathan@ch.amrita.edu
+}
+}
+
+\begin{document}
+
+\maketitle
+
+% --------------------------------------------------
+% ABSTRACT
+% --------------------------------------------------
+\begin{abstract}
+Short-term forecasting of renewable-energy generation is challenging because Solar and Wind exhibit different temporal characteristics and variability. This paper presents a comparative study of AI-based Solar and Wind forecasting using a common time-series formulation and multiple BiLSTM-derived strategies. Renewable-generation data obtained from the ENTSO-E Transparency Platform are processed into a two-channel time series, where a 24-step historical window is used to predict the next Solar and Wind values. A common chronological 80/10/10 training, validation, and test pipeline is used for the principal experiments. Five approaches are evaluated: Normal BiLSTM, PSO-BiLSTM, Fusion-BiLSTM, LLM-assisted configuration selection, and Federated BiLSTM. Fusion-BiLSTM achieves the highest Solar coefficient of determination ($R^2=0.987627$), while Federated BiLSTM achieves the highest Wind value ($R^2=0.988604$). ASTGNN-LSTM and CQALA-based optimization are additionally explored as alternative approaches. The results demonstrate that the best-performing forecasting configuration depends on the renewable-energy target. The study focuses on comparative evaluation, reproducibility, and target-specific model selection for Solar and Wind forecasting.
+\end{abstract}
+
+% --------------------------------------------------
+% KEYWORDS
+% --------------------------------------------------
+\begin{IEEEkeywords}
+Renewable-energy forecasting, Solar forecasting, Wind forecasting, BiLSTM, Federated learning.
+\end{IEEEkeywords}
+
+% --------------------------------------------------
+% 1. INTRODUCTION
+% --------------------------------------------------
+\section{Introduction}
+
+Accurate short-term renewable-energy forecasting is important because Solar and Wind generation vary significantly over time. Solar generation has a strong daily pattern and can approach zero during non-generation periods, while Wind generation can exhibit more irregular temporal variations. These characteristics make short-term forecasting a challenging time-series learning problem.
+
+Recent studies have investigated data-driven deep-learning approaches for Solar and Wind forecasting. A review of deep-learning methods summarizes the use of recurrent, convolutional, and hybrid architectures for renewable-energy prediction \cite{ref1}. Deep spatio-temporal models have also been investigated for joint Wind and Solar forecasting in power-grid applications \cite{ref2}. IoT-based energy-management systems have combined renewable forecasting with operational strategies \cite{ref3}. TCN-BiLSTM has been investigated for distributed photovoltaic forecasting \cite{ref4}, while physics-guided BiLSTM has been proposed for Wind power forecasting \cite{ref5}.
+
+Recent work additionally considers intelligent recommendations, privacy, uncertainty, and deployment. AI-driven IoT recommender systems have been proposed for energy-efficient management \cite{ref6}. Personalized federated learning has been investigated for household energy forecasting, motivating privacy-aware alternatives to centralized learning \cite{ref7}. Broader reviews of intelligent load forecasting identify the need to adapt forecasting methods to different operating scenarios \cite{ref8}. Uncertainty-aware deep-learning methods provide another direction for forecasting under variable conditions \cite{ref9}. Real-time web inference of BiLSTM-based photovoltaic models demonstrates the importance of deployment-oriented forecasting pipelines \cite{ref10}. Forecasting studies of renewable-energy scenarios further highlight the importance of selecting suitable forecasting methods for Solar and Wind resources \cite{ref11}, while robust dispatch research demonstrates how renewable forecast uncertainty can affect downstream energy decisions \cite{ref12}.
+
+The gap addressed by this work is therefore not the absence of individual forecasting algorithms. Instead, the study establishes a common 24-to-1 forecasting formulation and evaluates several BiLSTM-based strategies under the same data-processing and test protocol. The principal contribution is an experimentally structured comparison of baseline, optimization-based, fusion, LLM-assisted, and federated strategies, followed by target-specific interpretation of Solar and Wind performance.
+
+% --------------------------------------------------
+% 2. RELATED WORK
+% --------------------------------------------------
+\section{Related Work and Research Gap}
+
+Renewable forecasting research provides a broad range of temporal and spatio-temporal models. Recent reviews show that deep-learning approaches can capture nonlinear temporal relationships in Solar and Wind generation \cite{ref1}. Deep spatio-temporal architectures extend this idea by modelling dependencies across multiple locations and variables \cite{ref2}. Distributed photovoltaic forecasting has also been improved using combinations such as TCN-BiLSTM \cite{ref4}, while physics-guided BiLSTM introduces physical information into Wind forecasting \cite{ref5}.
+
+Other studies address practical aspects of renewable forecasting. IoT-based systems combine prediction with energy-management decisions \cite{ref3}, while recommender systems have been investigated for intelligent energy use \cite{ref6}. Federated learning provides a distributed alternative when raw data should remain at individual clients \cite{ref7}. Uncertainty-aware methods and quantile-based forecasting provide additional information beyond point predictions \cite{ref9}. Deployment-oriented work further demonstrates the importance of real-time inference pipelines \cite{ref10}. These studies motivate comparing different forecasting strategies under a common experimental formulation rather than assuming that one architecture is optimal for all targets.
+
+The present work focuses on a two-channel Solar/Wind time series and uses the same preprocessing, sequence construction, validation strategy, and test period for the principal models. This enables a direct comparison of model behaviour and supports target-specific model selection.
+
+% --------------------------------------------------
+% 3. DATASET AND PROBLEM FORMULATION
+% --------------------------------------------------
+\section{Dataset and Forecasting Problem Formulation}
+
+The experiments use renewable-generation data obtained from the ENTSO-E Transparency Platform. The project repository contains the raw hourly dataset, processed dataset, normalized data, forecasting scripts, and saved experimental outputs. The preprocessing script selects \texttt{utc\_timestamp}, \texttt{DE\_solar\_generation\_actual}, and \texttt{DE\_wind\_generation\_actual}, renames them as Time, Solar, and Wind, converts the timestamp to datetime format, sorts the observations chronologically, interpolates missing Solar and Wind values, removes remaining missing values, and applies MinMax scaling.
+
+The final model input contains only Solar and Wind as the two forecasting channels. This reduces the problem to a compact multivariate time-series formulation while preserving the temporal relationship between the two renewable sources.
+
+The final processed dataset contained 6,576 hourly observations spanning from 1 January 2020 to 30 September 2020. The processed data were represented by the three fields Time, Solar, and Wind, and no missing Solar or Wind values remained in the final dataset. The Solar and Wind variables were normalized to the range $[0,1]$, with mean values of 0.19135 and 0.30574, respectively, and standard deviations of 0.26284 and 0.23817. The main dataset-processing and sequence-generation results are summarized in Table~\ref{tab:dataset_processing}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Dataset Processing and Sequence Generation Results}
+\label{tab:dataset_processing}
+\scriptsize
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{lc}
+\hline
+\textbf{Parameter} & \textbf{Result} \\
+\hline
+Observations & 6,576 \\
+Period & Jan. 1--Sep. 30, 2020 \\
+Variables & Solar, Wind \\
+Missing Solar & 0 \\
+Missing Wind & 0 \\
+Solar mean & 0.19135 \\
+Wind mean & 0.30574 \\
+Solar std. dev. & 0.26284 \\
+Wind std. dev. & 0.23817 \\
+Normalized range & $[0,1]$ \\
+Lookback & 24 h \\
+Sequences & 6,552 \\
+Input & $24\times2$ \\
+Target & $2$ \\
+\hline
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+Let
+\begin{equation}
+\mathbf{y}_t=[S_t,W_t],
+\end{equation}
+where $S_t$ and $W_t$ represent Solar and Wind generation at time $t$. The input sequence is defined as
+\begin{equation}
+\mathbf{X}_t=
+[\mathbf{y}_{t-24},\mathbf{y}_{t-23},\ldots,\mathbf{y}_{t-1}],
+\end{equation}
+and the target is
+\begin{equation}
+\hat{\mathbf{y}}_t=[\hat S_t,\hat W_t].
+\label{eq:forecast}
+\end{equation}
+
+Thus, one day of historical hourly observations is used to predict the next hourly Solar and Wind values. With 6,576 processed observations and a 24-hour lookback window, the feature-engineering stage generates
+\begin{equation}
+N_{\mathrm{samples}}=6576-24=6552.
+\end{equation}
+
+Consequently, the model-ready input and target arrays have dimensions
+\begin{equation}
+X\in\mathbb{R}^{6552\times24\times2}
+\end{equation}
+and
+\begin{equation}
+Y\in\mathbb{R}^{6552\times2}.
+\end{equation}
+
+The common preprocessing and 24-to-1 forecasting pipeline is shown in Fig.~\ref{fig:pipeline}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.90\columnwidth]{fig2_data_pipeline_24to1.png}
+\caption{Common preprocessing and 24-to-1 forecasting pipeline.}
+\label{fig:pipeline}
+\end{figure}
+\FloatBarrier
+
+The processed Solar and Wind generation profiles over a representative seven-day period are shown in Fig.~\ref{fig:processed_generation}. The Solar profile exhibits strong daily variation, whereas the Wind profile shows more continuous temporal variation.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.90\columnwidth]{fig_processed_solar_wind.png}
+\caption{Processed Solar and Wind generation over a representative seven-day period.}
+\label{fig:processed_generation}
+\end{figure}
+\FloatBarrier
+
+The forecasting formulation uses a sliding 24-hour historical window to predict the generation values at the subsequent hour. Figure~\ref{fig:sliding_window} illustrates this input-target relationship, where the first 24 hourly observations form the model input and the following observation forms the next-hour prediction target.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.90\columnwidth]{fig_24_hour_sliding_window.png}
+\caption{24-hour sliding-window formulation for next-hour Solar and Wind forecasting.}
+\label{fig:sliding_window}
+\end{figure}
+\FloatBarrier
+
+% --------------------------------------------------
+% 4. EXPERIMENTAL METHODOLOGY
+% --------------------------------------------------
+\section{Experimental Methodology}
+
+All principal models use the same forecasting formulation to improve comparability. Training is performed without shuffling the time-series samples. Validation data are used for configuration development, while the final test period is reserved for evaluation. After inference, predictions are inverse transformed before calculating the final metrics.
+
+A fixed random seed of 42 is used. The common training batch size is 32. The Fusion-BiLSTM experiment uses Adam optimization, Mean Squared Error loss, MAE as the training metric, EarlyStopping based on validation loss, and ReduceLROnPlateau. The final Fusion learning rate is $7\times10^{-4}$. The federated experiment also keeps the final test period separate from local training and aggregation.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\columnwidth]{fig3_model_comparison_workflow.png}
+\caption{Common evaluation workflow for the five forecasting approaches.}
+\label{fig:comparison_workflow}
+\end{figure}
+\FloatBarrier
+
+The common experimental structure is applied to Normal BiLSTM, PSO-BiLSTM, Fusion-BiLSTM, LLM-assisted configuration selection, and Federated BiLSTM. ASTGNN-LSTM and CQALA are discussed separately as exploratory approaches.
+
+% --------------------------------------------------
+% 5. FORECASTING MODELS
+% --------------------------------------------------
+\section{Forecasting Models}
+
+\subsection{Normal BiLSTM Baseline}
+
+The Normal BiLSTM establishes the reference performance against which the other approaches are compared. LSTM networks use gated memory to learn temporal dependencies. A bidirectional LSTM processes a fixed historical sequence in forward and backward directions, allowing the representation to use dependencies across the complete historical window.
+
+The reported baseline configuration is one BiLSTM layer with 128 units and dropout 0.20. The baseline provides a common reference for measuring improvements from optimization, fusion, configuration selection, and federated learning.
+
+\FloatBarrier
+
+\subsection{PSO-BiLSTM}
+
+Particle Swarm Optimization (PSO) is used to search model configurations rather than relying only on manual hyperparameter selection. Candidate recurrent architectures and dropout settings are evaluated through the forecasting pipeline. The reported best configuration has layer widths $[232,83,57]$ and dropout 0.0586.
+
+The role of PSO in this study is configuration optimization. It does not change the forecasting task or the final test protocol.
+
+\FloatBarrier
+
+\subsection{Fusion-BiLSTM}
+
+Fusion-BiLSTM uses parallel recurrent branches to learn complementary temporal representations before concatenating them. The implementation defines Branch A using widths $[96,48,24]$ and Branch B using widths $[64,32,16]$. The active depth is controlled during the architecture study. Each recurrent block can be followed by LayerNormalization and Dropout.
+
+After the two branches generate their final representations, the features are concatenated and passed through a Dense layer with 32 ReLU units, followed by dropout and a two-unit output layer. The reported layer-study configuration is one active layer with 48 units and dropout 0.15.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\columnwidth]{fig4_fusion_bilstm_architecture.png}
+\caption{Fusion-BiLSTM architecture used in the forecasting experiments.}
+\label{fig:fusion_arch}
+\end{figure}
+\FloatBarrier
+
+The two branches receive the same historical input but are allowed to learn different internal representations before fusion.
+
+\FloatBarrier
+
+\subsection{LLM-Assisted Configuration Selection}
+
+The LLM-assisted experiment is described conservatively as configuration selection rather than LLM-based neural-network training. Candidate architectures, dropout values, and learning-rate settings are compared using validation performance. The selected configuration is $[64,32,16]$ with dropout 0.10.
+
+The LLM-assisted component concerns the organization or selection of candidate configurations; the neural-network weights remain learned through the conventional optimization process.
+
+\FloatBarrier
+
+\subsection{Federated BiLSTM}
+
+The Federated BiLSTM experiment uses three clients. Local models are trained at the clients, and a central server performs iterative FedAvg-style parameter aggregation. The final global model is evaluated on an untouched global test set.
+
+The selected configuration is one BiLSTM layer with 128 units and dropout 0.15. The federated layer study also considered deeper configurations. The reported values were 0.911185/0.988604 for Solar/Wind for the one-layer configuration, 0.9054574/0.9893786 for the two-layer configuration $[128,64]$, and 0.89538457/0.9646016 for the three-layer configuration $[128,64,32]$.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\columnwidth]{fig5_federated_bilstm_workflow.png}
+\caption{Federated BiLSTM workflow with three clients and iterative model aggregation.}
+\label{fig:federated_arch}
+\end{figure}
+\FloatBarrier
+
+The federated experiment demonstrates distributed model training. A complete production privacy architecture would additionally require communication security, client authentication, secure aggregation, and differential privacy.
+
+\FloatBarrier
+
+\subsection{Exploratory ASTGNN-LSTM and CQALA}
+
+ASTGNN-LSTM was explored because graph-based spatio-temporal models can represent dependencies among multiple meaningful spatial nodes. The final project dataset is primarily a two-channel temporal problem, so the spatial structure required for a graph model is limited. The approach was therefore not retained as a final forecasting engine.
+
+CQALA, or Chaos Quasi-opposition-based Artificial Lemming Algorithm, was also investigated as a population-based optimization strategy. Its experimental behavior on the selected project setup was not sufficiently competitive with the retained BiLSTM approaches. These experiments demonstrate that increasing model or optimizer complexity is not automatically beneficial when the data structure and search space do not justify it.
+
+\FloatBarrier
+
+% --------------------------------------------------
+% 6. EVALUATION METRICS
+% --------------------------------------------------
+\section{Evaluation Metrics}
+
+The experiments evaluate predictions using MAE, RMSE, MAPE, sMAPE, WAPE, and $R^2$. The final consolidated comparison uses $R^2$ as the primary summary metric while the remaining metrics provide complementary error information.
+
+Mean Absolute Error is
+\begin{equation}
+\mathrm{MAE}=\frac{1}{n}\sum_{i=1}^{n}|y_i-\hat y_i|.
+\end{equation}
+
+Root Mean Square Error is
+\begin{equation}
+\mathrm{RMSE}=
+\sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat y_i)^2}.
+\end{equation}
+
+Mean Absolute Percentage Error is computed as
+\begin{equation}
+\mathrm{MAPE}=
+\frac{100}{n}\sum_{i=1}^{n}
+\left|\frac{y_i-\hat y_i}{y_i}\right|.
+\end{equation}
+
+Near-zero actual Solar values are excluded from MAPE because division by values close to zero can produce unstable percentages. sMAPE and WAPE are retained as complementary percentage-based measures.
+
+The coefficient of determination is
+\begin{equation}
+R^2=
+1-\frac{\sum_i(y_i-\hat y_i)^2}
+{\sum_i(y_i-\bar y)^2}.
+\end{equation}
+
+A higher $R^2$ indicates that the predictions explain a larger fraction of the target variance under the test conditions.
+
+% --------------------------------------------------
+% 7. RESULTS AND DISCUSSION
+% --------------------------------------------------
+\section{Results and Discussion}
+
+Table~\ref{tab:results} summarizes the reported final $R^2$ values. The same values are used throughout the paper to avoid inconsistencies between individual model discussions and the consolidated comparison.
+
+\begin{table}[!htbp]
+\centering
+\caption{Consolidated Experimental Results}
+\label{tab:results}
+\scriptsize
+\begin{tabular}{lccc}
+\toprule
+Model & Solar $R^2$ & Wind $R^2$ & Avg. $R^2$\\
+\midrule
+Normal BiLSTM & 0.908756 & 0.885271 & 0.897013\\
+PSO-BiLSTM & 0.974420 & 0.956529 & 0.965474\\
+Fusion-BiLSTM & \textbf{0.987627} & 0.957559 & 0.972593\\
+LLM-assisted BiLSTM & 0.960347 & 0.957383 & 0.958865\\
+Federated BiLSTM & 0.911185 & \textbf{0.988604} & 0.949895\\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+The Normal BiLSTM provides the baseline with Solar and Wind $R^2$ values of 0.908756 and 0.885271, respectively. PSO-BiLSTM improves these values to 0.974420 and 0.956529, indicating that systematic configuration search can substantially improve the baseline under the selected experimental conditions.
+
+Fusion-BiLSTM produces the highest Solar $R^2$ of 0.987627. Its Wind $R^2$ is 0.957559, which is also above the Normal baseline but below the Federated result. This indicates that the complementary feature representations produced by the fusion architecture are particularly effective for the Solar target in this dataset.
+
+The LLM-assisted configuration experiment obtains 0.960347 for Solar and 0.957383 for Wind. Both values improve upon the Normal baseline, demonstrating that structured configuration selection can be useful. The experiment should not be interpreted as evidence that an LLM itself learned the neural-network parameters.
+
+Federated BiLSTM gives a contrasting result. Its Solar $R^2$ is 0.911185, close to the baseline, whereas its Wind $R^2$ reaches 0.988604. This target-dependent behavior supports treating Solar and Wind as separate forecasting targets.
+
+\begin{table}[!htbp]
+\centering
+\caption{Target-Specific Forecasting Engine Selection}
+\label{tab:selected}
+\scriptsize
+\begin{tabular}{lccc}
+\toprule
+Target & Model & Configuration & $R^2$\\
+\midrule
+Solar & Fusion-BiLSTM & $1\times[48]$, $d=0.15$ & 0.987627\\
+Wind & Federated BiLSTM & $1\times[128]$, $d=0.15$ & 0.988604\\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+The final target-specific selection is summarized in Table~\ref{tab:selected}. Fusion-BiLSTM is selected for Solar, while Federated BiLSTM is selected for Wind.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\columnwidth]{fig6_fusion_solar_actual_predicted.png}
+\caption{Fusion-BiLSTM Solar actual-versus-predicted behavior on the test samples.}
+\label{fig:fusion_solar}
+\end{figure}
+\FloatBarrier
+
+Fig.~\ref{fig:fusion_solar} provides the representative Solar prediction plot for the selected Solar engine. The predicted curve follows the main daily generation structure closely.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\columnwidth]{fig7_federated_wind_actual_predicted.png}
+\caption{Federated BiLSTM Wind actual-versus-predicted behavior on the test samples.}
+\label{fig:federated_wind}
+\end{figure}
+\FloatBarrier
+
+Fig.~\ref{fig:federated_wind} shows the selected Wind engine. The predicted curve follows the main peaks and troughs of the measured Wind sequence.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\columnwidth]{fig8_fusion_training_validation_loss.png}
+\caption{Fusion-BiLSTM training and validation MSE loss.}
+\label{fig:fusion_loss}
+\end{figure}
+\FloatBarrier
+
+The Fusion training history in Fig.~\ref{fig:fusion_loss} shows a reduction in training and validation loss followed by a slower convergence region.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\columnwidth]{fig9_federated_global_loss.png}
+\caption{Federated learning global loss across aggregation rounds.}
+\label{fig:fed_loss}
+\end{figure}
+\FloatBarrier
+
+Fig.~\ref{fig:fed_loss} shows the global loss over federated rounds, with larger reductions during the early rounds followed by smaller changes.
+
+% --------------------------------------------------
+% FIGURE 11: REQUESTED BOTTOM-LEFT PLACEMENT
+% --------------------------------------------------
+% [!b] requests placement at the bottom of the current column.
+% No immediate \FloatBarrier is placed after this figure so
+% LaTeX can use the available bottom-of-column space.
+
+\begin{figure}[!b]
+\centering
+\includegraphics[width=0.94\columnwidth]{fig10_consolidated_r2.png}
+\caption{Consolidated Solar and Wind $R^2$ comparison for the five principal forecasting approaches.}
+\label{fig:r2}
+\end{figure}
+
+The consolidated comparison in Fig.~\ref{fig:r2} emphasizes the target-specific nature of the results. Fusion-BiLSTM has the highest Solar value, whereas Federated BiLSTM has the highest Wind value. PSO-BiLSTM provides a substantial improvement over the baseline for both targets.
+
+% --------------------------------------------------
+% 8. MODEL SELECTION
+% --------------------------------------------------
+\section{Model Selection and Engineering Interpretation}
+
+The experimental results do not support a single universal forecasting engine for both renewable sources. Fusion-BiLSTM provides the strongest reported Solar $R^2$, while Federated BiLSTM provides the strongest reported Wind $R^2$.
+
+PSO-BiLSTM also demonstrates the value of systematic configuration search. Relative to the Normal BiLSTM, Solar $R^2$ increases from 0.908756 to 0.974420, while Wind $R^2$ increases from 0.885271 to 0.956529. The results therefore support target-specific configuration selection rather than enforcing one architecture for both targets.
+
+% --------------------------------------------------
+% 9. REPRODUCIBILITY AND LIMITATIONS
+% --------------------------------------------------
+\section{Reproducibility and Limitations}
+
+The experiments use a fixed seed of 42, a 24-step look-back, a chronological 80/10/10 split, batch size 32, and an untouched test period. The project repository retains preprocessing scripts, processed datasets, sequence-generation scripts, model files, prediction files, training histories, and result figures.
+
+The main limitations are the use of a specific processed ENTSO-E dataset, one-step-ahead point forecasting, and the absence of uncertainty modelling and multi-step evaluation. The federated experiment demonstrates the forecasting workflow but not a complete production privacy architecture. The LLM-assisted experiment represents configuration selection rather than LLM-based training of neural-network weights.
+
+% --------------------------------------------------
+% 10. CONCLUSION
+% --------------------------------------------------
+\section{Conclusion and Future Work}
+
+This paper presented a comparative study of AI-based Solar and Wind forecasting using a common 24-to-1 time-series formulation. Normal BiLSTM, PSO-BiLSTM, Fusion-BiLSTM, LLM-assisted configuration selection, and Federated BiLSTM were evaluated under a common experimental framework, with ASTGNN-LSTM and CQALA investigated as exploratory alternatives.
+
+The main contribution is the structured comparison of different BiLSTM-derived strategies and the resulting target-specific interpretation of Solar and Wind forecasting performance. Future work can extend the study toward multi-step and probabilistic forecasting, broader feature sets, additional geographical datasets, and stronger privacy-preserving federated learning.
+
+% --------------------------------------------------
+% REFERENCES
+% --------------------------------------------------
+\balance
+\begin{thebibliography}{99}
+
+\bibitem{ref1}
+S. Shringi, L. M. Saini, and S. K. Aggarwal,
+``A Review of Data-Driven Deep Learning Models for Solar and Wind Energy Forecasting,''
+\emph{Renewable and Sustainable Energy Reviews}, 2025.
+
+\bibitem{ref2}
+Y. Wang, J. Zhao, D. Tang, W. Zhao, and S. Huang,
+``Deep Spatio-Temporal Modeling for Improved Wind and Solar Power Forecasts in Power Grid Integration,''
+\emph{Applied Energy}, 2026.
+
+\bibitem{ref3}
+P. Pawar, M. TarunKumar, and P. Vittal,
+``An IoT Based Intelligent Smart Energy Management System with Accurate Forecasting and Load Strategy for Renewable Generation,''
+\emph{Journal of Ambient Intelligence and Humanized Computing}, 2019.
+
+\bibitem{ref4}
+H. Zhu, Y. Wang, J. Wu, and X. Zhang,
+``A Regional Distributed Photovoltaic Power Generation Forecasting Method Based on Grid Division and TCN-BiLSTM,''
+\emph{Energy}, 2025.
+
+\bibitem{ref5}
+K. Sun, D. Yang, D. Wang, and F. Zhang,
+``Development of a Physics-Guided Bidirectional Long Short-Term Memory for Wind Power Forecasting,''
+\emph{Renewable Energy}, 2026.
+
+\bibitem{ref6}
+T. Rodrigues, J. Morgado, M. Barros, A. O. De Sá, and J. Cecílio,
+``AI-Driven IoT Recommender System for Enhancing Energy Efficient Management in Smart Houses,''
+\emph{Sustainable Energy Technologies and Assessments}, 2025.
+
+\bibitem{ref7}
+J. Wang, D. Xu, L. Xing, T. Chen, Y. Liu, M. Shahidehpour, and T. Yang,
+``Personalized Federated Learning with Mixture of Experts and Conformal Prediction for Household Energy Forecasting,''
+\emph{Applied Energy}, 2025.
+
+\bibitem{ref8}
+T. Liu, F. Li, D. Zhang, \emph{et al.},
+``Intelligent Load Forecasting Technologies for Diverse Scenarios in the New Power Systems,''
+\emph{Renewable and Sustainable Energy Reviews}, 2025.
+
+\bibitem{ref9}
+J. Song, H. Lee, J. Lee, and W. Chang,
+``Forecasting Realized Volatility Using Deep Learning Quantile Function,''
+\emph{Expert Systems with Applications}, 2025.
+
+\bibitem{ref10}
+K. R. Kamil, U. F. Khan, R. E. Sheriff, and H. U. Amin,
+``Real-Time Web Inference of a BiLSTM-Informer Hybrid Model for Enhanced Photovoltaic Power Output Forecasting,''
+\emph{Energy and Buildings}, 2025.
+
+\bibitem{ref11}
+E. Benedetti, V. Di Dio, and M. C. Falvo,
+``An Application-Oriented Analysis on Forecasting Models of Installed RES Capacity: Solar and Wind Scenario in Italy by 2030,''
+\emph{International Journal of Electrical Power \& Energy Systems}, 2026.
+
+\bibitem{ref12}
+Y. Zhang, X. Wang, G. Nie, C. He, Y. Yang, M. He, and X. Meng,
+``Robust Dispatch of Multi-Electrolyzer Systems for Renewable Energy Hydrogen Production under Wind Forecast Uncertainty,''
+\emph{Applied Energy}, 2026.
+
+\end{thebibliography}
+
+\end{document}
